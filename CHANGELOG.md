@@ -1,3 +1,9 @@
+## [1.0.1](https://github.com/ealush/shipstyles/compare/v1.0.0...v1.0.1) (2026-12-11)
+
+### Bug Fixes
+
+* **ci:** publish to npm via OIDC trusted publishing ([bfac428](https://github.com/ealush/shipstyles/commit/bfac428072fc98cd47958e8f42298189c6416fe4))
+
 ## 1.0.0 (2026-09-09)
 
 ### ⚠ BREAKING CHANGES
