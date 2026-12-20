@@ -53,7 +53,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsup ./src/index.ts --target es5",
+    "build": "tsup ./src/index.ts --target es2015",
     "lint": "eslint --ext .ts ./src",
     "test": "vitest --watch=false",
     "test:acceptance": "npm run build && node --test acceptance/*.test.mjs",
