@@ -1,12 +1,8 @@
-import { registerClassConflict } from './classRegistry.js';
-import { Rule, sheetIdent } from './Rule.js';
-import { coveredProperties } from './shorthands.js';
-import { CreateSheetOptions, SheetRootNode, StoredStyles } from './types.js';
-import { isKeyframes, isMediaQuery, isString } from './utils/is.js';
-import {
-  appendString,
-  appendStringInline,
-} from './utils/stringManipulators.js';
+import { createCore } from './engine.js';
+import { expandRadius } from './elliptical.js';
+import { sheetIdent } from './ident.js';
+import { CreateSheetOptions, SheetRootNode } from './types.js';
+import { isKeyframes, isMediaQuery } from './utils/is.js';
 
 const ruleLinePattern = /^\.([A-Za-z0-9_-]+)\s*\{\s*(.+?)\s*\}\s*$/;
 const keyframesPattern = /^@keyframes\s+([A-Za-z0-9_-]+)\s*\{$/;
@@ -23,20 +19,13 @@ interface StyleTagLookup {
 
 export class Sheet {
   private styleTag: HTMLStyleElement | undefined;
-
-  // Hash->css
-  private storedStyles: StoredStyles = {};
-
-  // styles->hash
-  private storedClasses: Record<string, string> = {};
+  private core: ReturnType<typeof createCore>;
   private adoptedTexts: Set<string> = new Set();
   private adoptedKeyframes: Map<string, string> = new Map();
   private usedKeyframeNames: Set<string> = new Set();
-  private style: string = '';
   private rootNode: SheetRootNode | undefined;
   private nonce: string | undefined;
   private keyframesCount = 0;
-  public count = 0;
   public id: string;
 
   constructor(
@@ -44,6 +33,10 @@ export class Sheet {
     root?: SheetRootNode | CreateSheetOptions,
   ) {
     this.id = `flairup-${name}`;
+    this.core = createCore(sheetIdent(name), {
+      skip: (line) => this.adoptedTexts.has(line.trim()),
+      expand: expandRadius,
+    });
 
     const resolved = resolveSheetRoot(root);
     this.rootNode = resolved.rootNode;
@@ -51,44 +44,35 @@ export class Sheet {
     this.styleTag = this.createStyleTag();
   }
 
+  create: ReturnType<typeof createCore>['create'] = (styles) => {
+    const scoped = this.core.create(styles);
+    this.flush();
+    return scoped;
+  };
+
   getStyle(): string {
-    return this.style;
+    return this.core.getStyle();
   }
 
   append(css: string): void {
-    this.style = appendString(this.style, css);
-  }
-
-  appendInline(css: string): void {
-    this.style = appendStringInline(this.style, css);
-  }
-
-  seq(): number {
-    return this.count++;
+    this.core.append(css);
   }
 
   keyframeSeq(): number {
     return this.keyframesCount++;
   }
 
-  getLength(): number {
-    return this.style.length;
-  }
-
-  truncate(length: number): void {
-    this.style = this.style.slice(0, length);
-  }
-
+  // keyframes() has always advanced the counter scope hashes include.
   apply(): void {
-    this.seq();
-
-    if (!this.styleTag) {
-      return;
-    }
-
-    this.styleTag.innerHTML = this.style;
+    this.core.bump();
+    this.flush();
   }
 
+  private flush(): void {
+    if (this.styleTag) {
+      this.styleTag.innerHTML = this.getStyle();
+    }
+  }
   isApplied(): boolean {
     return !!this.styleTag;
   }
@@ -138,51 +122,6 @@ export class Sheet {
     return this.adoptStyleTag() ?? this.mountStyleTag();
   }
 
-  addRule(rule: Rule): string {
-    const storedClass = this.storedClasses[rule.key];
-
-    if (isString(storedClass)) {
-      return storedClass;
-    }
-
-    const final = this.resolveHash(rule);
-    this.commitRule(rule, final);
-    return final;
-  }
-
-  private resolveHash(rule: Rule): string {
-    let final = rule.hash;
-    let counter = 0;
-    while (this.isHashTaken(final, rule)) {
-      counter += 1;
-      final = `${rule.hash}_${counter}`;
-    }
-    return final;
-  }
-
-  private isHashTaken(hash: string, rule: Rule): boolean {
-    const stored = this.storedStyles[hash];
-    return (
-      stored !== undefined &&
-      (stored[0] !== rule.property || stored[1] !== rule.value)
-    );
-  }
-
-  private commitRule(rule: Rule, hash: string): void {
-    rule.hash = hash;
-    this.storedClasses[rule.key] = hash;
-    this.storedStyles[hash] = [rule.property, rule.value];
-    registerClassConflict(hash, rule.getConflictKeys());
-    this.appendUnlessAdopted(rule);
-  }
-
-  private appendUnlessAdopted(rule: Rule): void {
-    const text = rule.toString();
-    if (!this.adoptedTexts.has(text.trim())) {
-      this.append(text);
-    }
-  }
-
   private adoptStyleTag(): HTMLStyleElement | undefined {
     const existing = this.findExistingStyleTag();
 
@@ -192,7 +131,7 @@ export class Sheet {
 
     // Adopt server-rendered content so hydration never drops it.
     const css = existing.innerHTML;
-    this.style = css;
+    this.core.load(css);
     this.applyNonce(existing);
     this.hydrateFromStyle(css);
     return existing;
@@ -250,13 +189,7 @@ export class Sheet {
   }
 
   private storeAdoptedRule(rule: AdoptedRule, atKey: string): void {
-    const joined = `${rule.prop}:${rule.value}`;
-    this.storedClasses[[joined, '', atKey, ''].join('\0')] = rule.hash;
-    this.storedStyles[rule.hash] = [rule.prop, rule.value];
-    registerClassConflict(
-      rule.hash,
-      coveredProperties(rule.prop).map((prop) => conflictKey(prop, atKey)),
-    );
+    this.core.seed(rule.hash, rule.prop, rule.value, atKey);
   }
 
   private adoptKeyframesBlock(lines: string[], index: number): number {
@@ -341,10 +274,6 @@ function isMediaOpener(line: string): boolean {
 
 function mediaOpenerText(line: string): string {
   return line.slice(0, -1).trim();
-}
-
-function conflictKey(prop: string, atKey: string): string {
-  return [prop, '', '', atKey].join('\0');
 }
 
 function stripWhitespace(value: string): string {

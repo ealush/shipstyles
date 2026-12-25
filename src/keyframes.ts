@@ -1,4 +1,4 @@
-import { Rule, sheetIdent, toCssIdent } from './Rule';
+import { sheetIdent, toCssIdent } from './ident.js';
 import { Sheet } from './Sheet';
 import {
   keyframesInput,
@@ -8,6 +8,11 @@ import {
 } from './types';
 import { forIn } from './utils/forIn';
 import { isValidProperty } from './utils/is';
+import {
+  camelCaseToDash,
+  handlePropertyValue,
+  joinedProperty,
+} from './utils/stringManipulators';
 
 export function addKeyframes<KF extends string>(
   sheet: Sheet,
@@ -77,7 +82,10 @@ function appendKeyframeStage(
   let output = `${block}\n${stage} {`;
   forIn(stylesObject, (key: string, value) => {
     if (isValidProperty(key, value)) {
-      output = `${output} ${Rule.genRule(key, value)}`;
+      output = `${output} ${joinedProperty(
+        camelCaseToDash(key),
+        handlePropertyValue(key, value),
+      )};`;
     }
   });
   return `${output} }`;

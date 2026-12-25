@@ -60,6 +60,42 @@ import { createSheet, cx } from 'shipstyles'; // ESM
 const { createSheet, cx } = require('shipstyles'); // CJS
 ```
 
+## `shipstyles/core`
+
+A small ES2020 entry for libraries that put the CSS on the page themselves.
+It turns style objects into the same CSS and class names as `shipstyles`, and
+shares its `cx()` registry, so classes from either entry resolve against each
+other. Load both the same way: `import` and `require()` each have their own
+registry, as in earlier versions.
+
+```jsx
+import { createSheet, cx } from 'shipstyles/core';
+
+const sheet = createSheet('MyComponent');
+const styles = sheet.create({ button: { color: 'red' } });
+
+const Button = () => (
+  <>
+    <style>{sheet.getStyle()}</style>
+    <button className={cx(styles.button)}>Hover Me</button>
+  </>
+);
+```
+
+`createSheet(name)` returns `create` and `getStyle`, and nothing else.
+
+Left out, compared with `shipstyles`:
+
+- mounting a `<style>` tag, and so the `rootNode` and `nonce` options and
+  Shadow DOM mounting;
+- adopting server-rendered style tags, and `isApplied()`;
+- `keyframes()`;
+- splitting a `border-radius` that contains `/` (`10px / 20px`, or
+  `calc(100% / 3)`) into its four corners. It stays one class, which renders
+  the same, but `cx()` cannot override a single corner of it.
+
+The syntax is ES2020. The main entry stays ES5.
+
 ## Migrating from FlairUp
 
 Upgrading from the `flairup` package? See [MIGRATION.md](MIGRATION.md). The

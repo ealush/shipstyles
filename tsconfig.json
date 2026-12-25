@@ -23,7 +23,7 @@
     "suppressImplicitAnyIndexErrors": false,
     "noStrictGenericChecks": false,
     "experimentalDecorators": true,
-    "importHelpers": true,
+    "importHelpers": false, "downlevelIteration": true,
     "typeRoots": ["node_modules/@types"],
     "lib": ["es2017", "dom"],
     "skipDefaultLibCheck": true,
