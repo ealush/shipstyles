@@ -1,0 +1,6 @@
+{
+  "sideEffects": false,
+  "main": "../dist/core.js",
+  "module": "../dist/esm/core.mjs",
+  "types": "../dist/core.d.ts"
+}

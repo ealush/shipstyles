@@ -1,19 +1,16 @@
 import { addKeyframes } from './keyframes.js';
-import { Selector } from './Rule.js';
 import { Sheet, resolveSheetRoot } from './Sheet.js';
-import { iterateTopLevel, iterateStyles } from './treeParseUtils.js';
 import {
   CreateSheetInput,
   CreateSheetOptions,
   KeyframesOutput,
-  ScopedStyles,
   SheetRootNode,
   Styles,
   createSheetReturn,
   keyframesInput,
 } from './types.js';
 
-export { cx } from './cx.js';
+export { cx } from './engine.js';
 
 export type { CreateSheetInput, CreateSheetOptions, SheetRootNode, Styles };
 
@@ -24,7 +21,7 @@ export function createSheet(
   const sheet = resolveSheet(name, rootNode);
 
   return {
-    create: genCreate(sheet),
+    create: sheet.create,
     keyframes: genKeyframes(sheet),
     getStyle: sheet.getStyle.bind(sheet),
     isApplied: sheet.isApplied.bind(sheet),
@@ -120,35 +117,6 @@ function syncNonce(sheet: Sheet, nonce: string | undefined): void {
   if (nonce !== undefined && nonce !== sheet.getNonce()) {
     sheet.setNonce(nonce);
   }
-}
-
-function genCreate<K extends string>(
-  sheet: Sheet,
-): (styles: CreateSheetInput<K>) => ScopedStyles<K> & ScopedStyles<string> {
-  return function create(styles: CreateSheetInput<K>) {
-    const scopedStyles: ScopedStyles<K> = {} as ScopedStyles<K>;
-
-    const topLevel = iterateTopLevel(sheet, styles, new Selector(sheet));
-
-    topLevel.preconditions.forEach(([scopeName, styles, selector]) => {
-      iterateStyles(sheet, styles as Styles, selector).forEach((className) => {
-        addScopedStyle(scopeName as K, className);
-      });
-    });
-
-    // Commit the styles to the sheet.
-    // Done only once per create call.
-    // This way we do not update the DOM on every style.
-    sheet.apply();
-
-    return scopedStyles;
-
-    function addScopedStyle(name: K, className: string) {
-      scopedStyles[name as keyof ScopedStyles<K>] =
-        scopedStyles[name as keyof ScopedStyles<K>] ?? new Set<string>();
-      scopedStyles[name as keyof ScopedStyles<K>].add(className);
-    }
-  };
 }
 
 function genKeyframes<KF extends string>(sheet: Sheet) {
