@@ -1,3 +1,9 @@
+## [1.1.0](https://github.com/ealush/shipstyles/compare/v1.0.1...v1.1.0) (2026-12-25)
+
+### Features
+
+* add shipstyles/core, a small ES2020 entry ([#28](https://github.com/ealush/shipstyles/issues/28)) ([73230c7](https://github.com/ealush/shipstyles/commit/73230c720d6c39c95ff28f15db08dc4d2aec7adf))
+
 ## [1.0.1](https://github.com/ealush/shipstyles/compare/v1.0.0...v1.0.1) (2026-12-11)
 
 ### Bug Fixes
